@@ -1,0 +1,10 @@
+{
+    "pcb_model": "0160",
+    "download_index": 16,
+    "first_pcb_position_steps": [18313, 11198],
+    "first_pcb_position_mm": [84.142, 12.801],
+    "pcb_count_x_y": [8, 5],
+    "pcb_spacing_mm": [9.5, 19],
+    "tool_down_distance_mm": 1.5,
+    "cursor_offset_mm": [-2, 2]
+}

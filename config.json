@@ -1,0 +1,47 @@
+{
+  "fixture_com_port": "COM38",
+  "fixture_baudrate": 1000000,
+  "downloader_com_port": "COM40",
+  "downloader_baudrate": 9600,
+  "downloader_timeout": 60,
+  "downloader_poll_interval": 0.2,
+  "contact_settle_seconds": 0.2,
+  "retry_times": 3,
+  "X_ID": 11,
+  "Y_ID": 13,
+  "Z_ID": 14,
+  "NODE_ID": 21,
+  "MM_2_STEPS": 160,
+  "reference_point_A_steps": [
+    4850,
+    9150,
+    1600
+  ],
+  "reference_point_B_steps": [
+    42610,
+    24190,
+    1600
+  ],
+  "reference_points_relative_position_mm": [
+    236,
+    94
+  ],
+  "safe_moving_Z": 4000,
+  "human_operate_Z": 8000,
+  "human_operate_XY": [
+    1000,
+    1000
+  ],
+  "xyz_move_acceleration": 30,
+  "xyz_move_speed": 500,
+  "xyz_zero_speed": 80,
+  "stepper_current": 150,
+  "MIN_STEP": 0,
+  "MAX_STEP": 65534,
+  "cursor_to_tool_position_mm": [
+    47.0,
+    0
+  ],
+  "last_selected_pcb_model": "pcb_2607",
+  "password": "0106"
+}

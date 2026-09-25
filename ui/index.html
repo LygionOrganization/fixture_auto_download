@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=1024, initial-scale=1">
+<title>自动下载工装</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="brand"><span class="brand-icon">↧</span><div><strong>自动下载工装</strong><small>PCB PROGRAMMING STATION</small></div></div>
+  <div class="device-network"><div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label">正在连接</span><span id="simulation" hidden>模拟模式</span></div><div id="device-ip" class="device-ip">设备 IP：正在获取</div></div>
+  <div class="nav"><button id="calibrate-btn" class="quiet"><span>⌖</span> 校准</button><button id="settings-btn" class="quiet"><span>⚙</span> 设置</button><button id="shutdown-btn" class="quiet"><svg class="power-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v9M6.3 5.6a8 8 0 1 0 11.4 0"/></svg> 关机</button></div>
+</header>
+<main id="main-page">
+  <section class="workspace">
+    <div class="section-heading"><div><div class="eyebrow">WORKSPACE / 工作区</div><h1>PCB 下载面板</h1></div><button id="model-btn" class="model-button"><span><small>当前 PCB 型号</small><strong id="model-name">—</strong></span><span class="chevron">⌄</span></button></div>
+    <div class="panel-card">
+      <div class="panel-heading"><div><strong>拼版分布</strong><span id="layout-label">—</span></div><span id="mirror-label" class="tag">镜像 —</span></div>
+      <div id="grid-viewport"><div id="pcb-grid" class="pcb-grid" aria-label="PCB 分布图"></div></div>
+      <div class="legend"><span><i class="pending"></i>待下载</span><span><i class="running"></i>下载中</span><span><i class="success"></i>成功</span><span><i class="failed"></i>失败</span><span><i class="marked"></i>已定位</span></div>
+    </div>
+    <div class="hint"><span class="hint-icon">＋</span><span id="hint-text">下载完成后，点击红色 PCB，十字光标将定位到对应位置。</span></div>
+  </section>
+  <aside class="operation">
+    <div class="eyebrow">BATCH OVERVIEW / 本批概览</div>
+    <div class="progress-title"><h2 id="phase-title">正在初始化</h2><span id="batch-number">待开始</span></div>
+    <div class="progress-count"><strong id="completed-count">0</strong><span>/ <span id="total-count">0</span><small>已完成</small></span></div>
+    <div class="progress-track"><div id="progress-fill"></div></div><div class="progress-meta"><span id="progress-percent">0%</span><span id="elapsed">00:00</span></div>
+    <div class="stats"><div class="stat success-stat"><small>下载成功</small><strong id="success-count">0</strong></div><div class="stat failed-stat"><small>下载失败</small><strong id="failed-count">0</strong></div></div>
+    <div class="mark-summary"><span>失败板已定位</span><strong id="marked-count">0 / 0</strong></div>
+    <div class="status-message" id="status-message" role="status" aria-live="polite">正在连接工装…</div>
+    <button id="retry-btn" class="secondary" hidden>重新初始化工装</button>
+    <div class="run-actions"><button id="start-btn" class="start-button" disabled><span>↧</span><span id="start-label">开始下载</span><span class="start-arrow">→</span></button><button id="stop-btn" class="stop-button" disabled><span>■</span><span id="stop-label">停止</span></button></div>
+    <p class="operation-note">开始前请确认拼版已放置到位</p>
+  </aside>
+</main>
+<section id="settings-page" hidden>
+  <div class="settings-heading"><div><div class="eyebrow">SETTINGS / 工装设置</div><h1>设备连接与坐标校准</h1></div><button id="test-open" class="secondary">批量测试</button><button id="settings-init" class="secondary">归零初始化</button><button id="back-btn" class="secondary">← 返回主界面</button></div>
+  <div class="settings-layout">
+    <section class="settings-card usb-card"><div class="eyebrow">01 / USB CONNECTION</div><h2>USB 串口设备</h2>
+      <dl class="port-values"><dt>工装串口</dt><dd id="fixture-port">—</dd><dt>下载器串口</dt><dd id="downloader-port">—</dd></dl>
+      <div id="usb-idle"><p>按顺序插入两个设备，自动识别 Windows 或树莓派的串口名称。</p><button id="usb-begin" class="primary">获取 USB 设备</button><small>获取后需重新归零初始化。</small></div>
+      <div id="usb-wizard" hidden><span id="usb-step" class="tag"></span><h3 id="usb-title"></h3><p id="usb-description"></p><p id="usb-detected"></p><div class="dialog-actions"><button id="usb-cancel" class="secondary">取消</button><button id="usb-next" class="primary">下一步</button></div></div>
+    </section>
+    <section class="settings-card points-card"><div id="points-list"><div class="eyebrow">02 / POSITION CALIBRATION</div><h2>校准点</h2><p class="settings-note">自动定位时先抬 Z 至 <b id="safe-z">—</b> step，再移动 XY；到达后手动调整 XYZ。</p>
+      <div class="point-row"><div><strong>A 校准点</strong><small id="point-a-value">—</small></div><button class="secondary" data-point="A">定位并校准</button></div>
+      <div class="point-row"><div><strong>B 校准点</strong><small id="point-b-value">—</small></div><button class="secondary" data-point="B">定位并校准</button></div>
+      <div class="point-row"><div><strong>第一块 PCB <span id="settings-model" class="tag"></span></strong><small id="point-pcb-value">—</small></div><button class="secondary" data-point="PCB">定位并校准</button></div>
+      <p class="settings-note">A / B 保存到工装配置；第一块 PCB 保存到当前型号的 PCB JSON。</p></div>
+      <div id="point-editor" hidden><div class="editor-heading"><div><div class="eyebrow">MANUAL ADJUSTMENT</div><h2 id="editing-point">校准点</h2></div><div class="jog-mode"><button id="jog-fine" class="selected">微调 · 10 step</button><button id="jog-coarse">粗调 · 100 step</button></div></div>
+        <p class="settings-note">每次增减 10 / 100 step；显示为指令坐标。请按实际位置手动调整 Z。</p>
+        <div class="axis-row"><b>X</b><output id="position-x">—</output><span>step</span><button data-axis="X" data-direction="-1">X −</button><button data-axis="X" data-direction="1">X ＋</button></div>
+        <div class="axis-row"><b>Y</b><output id="position-y">—</output><span>step</span><button data-axis="Y" data-direction="-1">Y −</button><button data-axis="Y" data-direction="1">Y ＋</button></div>
+        <div class="axis-row"><b>Z</b><output id="position-z">—</output><span>step</span><button data-axis="Z" data-direction="-1">Z −</button><button data-axis="Z" data-direction="1">Z ＋</button></div>
+        <div class="editor-actions"><span>保存或放弃后，Z 将抬至安全高度。</span><button id="point-cancel" class="secondary">放弃修改</button><button id="point-save" class="primary">保存坐标</button></div>
+      </div>
+    </section>
+  </div>
+  <div id="settings-message" role="status"></div>
+</section>
+<footer><span><i class="footer-dot"></i> 自动下载 · 精准定位</span><span id="footer-status">固定工作画布 1024 × 600</span><span id="clock"></span></footer>
+</div>
+<dialog id="models-dialog" class="models-dialog"><div class="dialog-header"><div><div class="eyebrow">PCB LIBRARY</div><h2>选择 PCB 型号</h2></div><button class="close" data-close="models-dialog" aria-label="关闭">×</button></div><div class="search-box"><span>⌕</span><input id="model-search" placeholder="搜索型号 / 文件名" autocomplete="off"><button id="clear-search" aria-label="清空搜索">×</button></div><div id="models-list" aria-label="PCB JSON 文件列表"></div><div class="models-toolbar"><span id="models-count" role="status"></span><button id="models-up" class="secondary" aria-label="向上翻页">↑ 上一页</button><button id="models-down" class="secondary" aria-label="向下翻页">↓ 下一页</button></div></dialog>
+<dialog id="password-dialog" class="password-dialog"><div class="dialog-header"><div><div class="eyebrow">ACCESS CONTROL</div><h2>请输入设置密码</h2></div><button class="close" data-close="password-dialog" aria-label="关闭">×</button></div><input id="password-input" type="password" inputmode="numeric" placeholder="设置密码" autocomplete="off" aria-label="设置密码"><div id="password-error" class="inline-error"></div><div class="keypad" id="keypad"><button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button><button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button><button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button><button data-key="clear">清空</button><button data-key="0">0</button><button data-key="back">⌫</button></div><button id="unlock-btn" class="primary">验证并进入</button></dialog>
+<dialog id="calibrate-dialog" class="shutdown-dialog" aria-labelledby="calibrate-title"><div class="power-icon">⌖</div><h2 id="calibrate-title">确认进行归零校准？</h2><p>XYZ 轴将执行归零运动。<br>请确认工装运动范围内没有障碍物。</p><div class="dialog-actions"><button class="secondary" data-close="calibrate-dialog">取消</button><button id="confirm-calibrate" class="primary">确认校准</button></div></dialog>
+<dialog id="shutdown-dialog" class="shutdown-dialog"><div class="power-icon"><svg class="power-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v9M6.3 5.6a8 8 0 1 0 11.4 0"/></svg></div><h2>确认关闭工装？</h2><p>系统将关闭。再次使用时需要重新开机。</p><div class="dialog-actions"><button class="secondary" data-close="shutdown-dialog">取消</button><button id="confirm-shutdown" class="danger">确认关机</button></div></dialog>
+<dialog id="failure-dialog" class="failure-dialog" aria-label="下载失败提示"><button id="dismiss-failures"><span class="failure-symbol">!</span><span class="eyebrow">需要人工处理</span><strong><span id="alert-count">0</span> 块 PCB 下载失败</strong><p>请逐一定位失败 PCB，并贴上标签</p><span class="dismiss-label">轻触此提示任意位置，返回拼版图 →</span></button></dialog>
+<dialog id="test-dialog" class="test-dialog">
+  <div class="dialog-header"><div><div class="eyebrow">STABILITY TEST / 稳定性测试</div><h2>当前拼版连续下载</h2></div><button class="close" data-close="test-dialog" aria-label="关闭">×</button></div>
+  <p id="test-model"></p>
+  <div class="test-controls"><label for="test-cycles">完整拼版次数</label><input id="test-cycles" type="number" min="1" max="100000" step="1" value="5" inputmode="numeric"><button id="test-start" class="primary">开始测试</button><button id="test-stop" class="danger">停止测试</button></div>
+  <p class="test-note">同一拼版连续烧录，每轮返回人工操作位后自动开始下一轮，无需换板。</p>
+  <p id="test-progress" role="status">尚未开始</p><progress id="test-bar" value="0" max="1"></progress>
+  <div class="test-totals"><span>累计成功 <b id="test-success">0</b></span><span>累计失败 <b id="test-failed">0</b></span><span>失败率 <b id="test-rate">—</b></span></div>
+  <p id="test-detail"></p><p class="test-note">按每块 PCB 重试后的最终结果统计；失败率 = 失败数 ÷ 已完成数。结果保留至下次测试或服务重启。</p>
+</dialog>
+<div id="toast" role="alert" hidden></div>
+</body></html>
