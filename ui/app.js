@@ -27,13 +27,15 @@ function render(){
   if(!state) return;
   const blocked=!online||pending||state.busy||!!state.calibration||!!state.usb_setup;
   $('simulation').hidden=!state.simulate;
+  $('fixture-identity').textContent='工装 SN：'+(state.fixture_sn||'未配置');
+  $('fixture-identity').title=state.fixture_sn||'未配置';
   $('model-name').textContent=state.model+'.json';
   $('model-name').title=state.model+'.json';
   const [nx,ny]=state.panel.pcb_count_x_y;
   $('layout-label').textContent=`${ny} 列 × ${nx} 行 · ${nx*ny} 块 PCB`;
   $('mirror-label').textContent='镜像 '+String(state.panel.download_index).padStart(4,'0');
   $('model-btn').disabled=blocked;
-  $('settings-btn').disabled=!online||pending||(state.busy&&state.endurance?.status!=='running');
+  $('settings-btn').disabled=!online||pending||state.phase==='shutdown';
   $('calibrate-btn').disabled=blocked;
   $('confirm-calibrate').disabled=blocked;
   $('shutdown-btn').disabled=blocked;
@@ -75,12 +77,14 @@ function render(){
   }
   renderSettings();
   renderEndurance();
+  renderNetworkSettings();
   if(state.alert_id!==null&&state.alert_id!==displayedAlert&&!state.calibration&&!state.usb_setup){
     displayedAlert=state.alert_id;$('alert-count').textContent=state.failed;
     for(const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     $('failure-dialog').showModal();
   }
   if(state.alert_id===null){displayedAlert=null;if($('failure-dialog').open)$('failure-dialog').close();}
+  renderWorkOrder();
 }
 function renderModels(){
   const text=$('model-search').value.toLowerCase();const list=$('models-list');list.replaceChildren();
@@ -137,7 +141,7 @@ async function unlock(){
 $('unlock-btn').addEventListener('click',unlock);$('password-input').addEventListener('keydown',event=>{if(event.key==='Enter')unlock();});
 function renderSettings(){
   const busy=!online||pending||state.busy, setup=state.usb_setup, calibration=state.calibration;
-  $('back-btn').disabled=busy||!!setup||!!calibration;
+  $('back-btn').disabled=!online||pending||!!setup||!!calibration;
   $('settings-init').disabled=busy||!!setup||!!calibration;
   $('usb-begin').disabled=busy||!!calibration;
   $('usb-idle').hidden=!!setup;$('usb-wizard').hidden=!setup;
@@ -231,3 +235,94 @@ $('test-start').addEventListener('click',()=>{
   action('/api/settings/endurance',{cycles:Number($('test-cycles').value)});
 });
 $('test-stop').addEventListener('click',stopFixture);
+
+let wifiKey='', touchTarget=null, touchShift=false;
+function renderNetworkSettings(){
+  const busy=!online||pending||state.busy||!!state.calibration||!!state.usb_setup;
+  $('network-open').disabled=busy;
+  $('wifi-scan').disabled=busy||state.wifi?.busy;
+  $('wifi-connect').disabled=busy||state.wifi?.busy;
+  $('report-save').disabled=busy;
+  $('wifi-status').textContent=state.wifi?.message||'';
+  const upload=state.upload;
+  $('upload-status').textContent=upload?`${upload.message} · 待上传 ${upload.pending} 批`:'';
+  $('footer-status').textContent=(state.work_order?`工单 ${state.work_order}`:'未指定工单 · 本次下载不上传')+(upload?` · 待补传 ${upload.pending} 批`:'');
+  const networks=state.wifi?.networks||[], key=JSON.stringify(networks);
+  if(key!==wifiKey){
+    wifiKey=key;$('wifi-list').replaceChildren();
+    for(const network of networks){
+      const button=document.createElement('button');button.className='wifi-network';
+      button.textContent=`${network.active?'✓ ':''}${network.ssid} · ${network.signal}% · ${network.security==='--'?'开放':network.security}`;
+      button.addEventListener('click',()=>{$('wifi-ssid').value=network.ssid;$('wifi-hidden').checked=false;$('wifi-password').value='';});
+      $('wifi-list').append(button);
+    }
+  }
+}
+$('network-open').addEventListener('click',async()=>{
+  try{await refreshSettings();const c=settingsData.reporting;
+    $('report-sn').value=c.fixture_sn;$('report-ip').value=c.server_ip;$('report-port').value=c.server_port;
+    $('network-dialog').showModal();action('/api/settings/wifi',{action:'scan'});
+  }catch(error){toast(error.message);}
+});
+$('wifi-scan').addEventListener('click',()=>action('/api/settings/wifi',{action:'scan'}));
+$('wifi-connect').addEventListener('click',async()=>{
+  const result=await action('/api/settings/wifi',{action:'connect',ssid:$('wifi-ssid').value,password:$('wifi-password').value,hidden:$('wifi-hidden').checked});
+  if(result)$('wifi-password').value='';
+});
+$('wifi-show').addEventListener('change',()=>{$('wifi-password').type=$('wifi-show').checked?'text':'password';});
+$('network-dialog').addEventListener('close',()=>{$('wifi-password').value='';$('wifi-show').checked=false;$('wifi-password').type='password';});
+$('report-save').addEventListener('click',async()=>{
+  const result=await action('/api/settings/reporting',{fixture_sn:$('report-sn').value,server_ip:$('report-ip').value.trim(),server_port:Number($('report-port').value)});
+  if(result){toast('服务器配置已保存');await refreshSettings();}
+});
+function renderTouchKeys(){
+  const rows=['1234567890', 'qwertyuiop','asdfghjkl','zxcvbnm', '-_./:@!#$%&*+=?,;()[]{}<>|~`^\\\"\''];
+  $('touch-keys').replaceChildren();
+  for(const row of rows){const line=document.createElement('div');line.className='touch-row';
+    for(const key of row){const button=document.createElement('button');const value=touchShift?key.toUpperCase():key;
+      button.textContent=value;button.addEventListener('click',()=>insertTouch(value));line.append(button);}
+    $('touch-keys').append(line);
+  }
+  const line=document.createElement('div');line.className='touch-row';
+  for(const [label,fn] of [['大小写',()=>{touchShift=!touchShift;renderTouchKeys();}],['空格',()=>insertTouch(' ')],['←',()=>moveTouch(-1)],['→',()=>moveTouch(1)],['退格',()=>insertTouch(null)],['清空',()=>{$('touch-input').value='';}]]){
+    const button=document.createElement('button');button.textContent=label;button.addEventListener('click',fn);line.append(button);
+  }
+  $('touch-keys').append(line);
+}
+function moveTouch(delta){const input=$('touch-input'), pos=Math.max(0,Math.min(input.value.length,input.selectionStart+delta));input.focus();input.setSelectionRange(pos,pos);}
+function insertTouch(text){const input=$('touch-input'),start=input.selectionStart,end=input.selectionEnd;
+  const from=text===null&&start===end?Math.max(0,start-1):start;
+  input.setRangeText(text===null?'':text,from,end,'end');input.focus();
+}
+for(const input of document.querySelectorAll('[data-touch]'))input.addEventListener('click',()=>{
+  touchTarget=input;$('touch-title').textContent=input.parentElement.firstChild.textContent;
+  $('touch-input').type=input.type==='password'?'password':'text';$('touch-input').value=input.value;
+  renderTouchKeys();$('touch-dialog').showModal();$('touch-input').focus();
+});
+$('touch-done').addEventListener('click',()=>{if(touchTarget)touchTarget.value=$('touch-input').value;$('touch-dialog').close();});
+$('touch-dialog').addEventListener('close',()=>{$('touch-input').value='';touchTarget=null;});
+
+function renderWorkOrder(){
+  const disabled=!online||pending||state.phase==='shutdown';
+  for(const id of ['work-order-open','work-order-save','work-order-clear'])$(id).disabled=disabled;
+  $('work-order-current').textContent=`工装 ${state.fixture_sn||'未配置 SN'} · 当前工单：${state.work_order||'未指定'}`;
+  const alert=$('work-order-alert');
+  if(state.work_order||state.work_order_alert_id==null){if(alert.open)alert.close();}
+  else if(!$('main-page').hidden&&!document.querySelector('dialog[open]'))alert.showModal();
+}
+$('work-order-open').addEventListener('click',()=>{
+  $('work-order-input').value=state.work_order||'';$('work-order-dialog').showModal();$('work-order-input').focus();
+});
+$('work-order-form').addEventListener('submit',async event=>{
+  event.preventDefault();const work_order=$('work-order-input').value.trim().toUpperCase();
+  if(!work_order){toast('请输入生产工单号，或使用清除按钮');return;}
+  const result=await action('/api/settings/work-order',{work_order});
+  if(result){$('work-order-dialog').close();toast('生产工单已指定：'+work_order);}
+});
+$('work-order-clear').addEventListener('click',async()=>{
+  const result=await action('/api/settings/work-order',{work_order:''});
+  if(result){$('work-order-dialog').close();toast('已清除工单，后续完整拼版不上传');}
+});
+async function dismissWorkOrder(){await action('/api/acknowledge-work-order',{alert_id:state.work_order_alert_id});}
+$('dismiss-work-order').addEventListener('click',dismissWorkOrder);
+$('work-order-alert').addEventListener('cancel',event=>{event.preventDefault();dismissWorkOrder();});

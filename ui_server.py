@@ -54,7 +54,7 @@ def make_server(service, host='127.0.0.1', port=8766):
                 with auth_lock:
                     valid = settings_sessions.get(self.headers.get('X-Settings-Token'), 0) > time.monotonic()
                 return self.respond(200 if valid else 403, service.settings_snapshot() if valid else {'error': '请先输入设置密码'})
-            files = {'/': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/favicon.svg': 'favicon.svg'}
+            files = {'/': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/favicon.svg': 'favicon.svg', '/feetech-logo.png': 'feetech-logo.png'}
             if path not in files:
                 return self.respond(404, {'error': '页面不存在'})
             filename = ROOT / 'ui' / files[path]
@@ -92,7 +92,13 @@ def make_server(service, host='127.0.0.1', port=8766):
                         valid = settings_sessions.get(self.headers.get('X-Settings-Token'), 0) > time.monotonic()
                     if not valid:
                         return self.respond(403, {'error': '设置验证已过期，请重新点击设置输入密码'})
-                    if path == '/api/settings/endurance':
+                    if path == '/api/settings/work-order':
+                        service.set_work_order(body.get('work_order'))
+                    elif path == '/api/settings/wifi':
+                        service.wifi_action(body)
+                    elif path == '/api/settings/reporting':
+                        service.save_reporting(body)
+                    elif path == '/api/settings/endurance':
                         service.start_endurance(body.get('cycles'))
                     elif path == '/api/settings/usb':
                         service.usb_setup(body.get('action'))
@@ -118,6 +124,8 @@ def make_server(service, host='127.0.0.1', port=8766):
                     service.mark(body.get('x'), body.get('y'))
                 elif path == '/api/acknowledge':
                     service.acknowledge(body.get('alert_id'))
+                elif path == '/api/acknowledge-work-order':
+                    service.acknowledge_work_order(body.get('alert_id'))
                 elif path == '/api/shutdown':
                     if body.get('confirmed') is not True:
                         raise FixtureError('请先确认关机')
@@ -156,6 +164,7 @@ def main():
     args = parser.parse_args()
     service = FixtureService(ROOT, simulate=args.simulate)
     server = make_server(service, args.host, args.port)
+    service.uploader.start()
     service.initialize()
     url = f'http://127.0.0.1:{args.port}'
     print(f"自动下载工装 GUI: {url}，{'模拟模式' if args.simulate else '真实硬件模式'}", flush=True)
@@ -167,6 +176,7 @@ def main():
         pass
     finally:
         server.server_close()
+        service.uploader.close()
 
 
 if __name__ == '__main__':

@@ -1,3 +1,5 @@
+> 最新 1.2 工单更新请优先阅读 [UPGRADE_WORK_ORDER.md](UPGRADE_WORK_ORDER.md)：未指定工单可以下载但不上传；工单每次开机/服务重启清空。
+
 # 自动下载工装 Web GUI
 
 采用与动态扭矩工装相同的 Python 标准库 HTTP 服务 + 原生 HTML/CSS/JavaScript + Chromium 信息亭路线。页面固定 1024×600，无 Node.js、前端打包或第三方 Web 框架。
@@ -88,7 +90,7 @@ first_pcb_position_mm[1] = (first_pcb_position_steps[1] - reference_point_A_step
 
 ```bash
 sudo apt update
-sudo apt install python3-venv python3-tk chromium curl
+sudo apt install python3-venv python3-tk chromium curl network-manager polkitd
 cd ~/auto_download
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
@@ -100,7 +102,7 @@ venv/bin/pip install -r requirements.txt
 sudo bash deploy/install-pi.sh "$USER"
 ```
 
-安装脚本创建 systemd 后台服务、桌面 autostart 和仅允许 poweroff 的权限规则，只启用下次启动，不立即启动工装、不重启系统。确认目录归桌面用户所有且 config.json 可写。系统配置中开启“桌面自动登录”，显示分辨率设为 1024×600、显示缩放及浏览器缩放均为 100%，关闭屏幕空闲息屏。随后重启，后端会自动归零、初始化下载器，桌面自动打开 Chromium 信息亭。
+安装脚本创建 systemd 后台服务、桌面 autostart、仅允许 poweroff 的 sudo 规则，以及指定用户配置 Wi-Fi 所需的 NetworkManager polkit 规则，只启用下次启动，不立即启动工装、不重启系统。确认目录归桌面用户所有且 config.json 可写。系统配置中开启“桌面自动登录”，显示分辨率设为 1024×600、显示缩放及浏览器缩放均为 100%，关闭屏幕空闲息屏。随后重启，后端会自动归零、初始化下载器，桌面自动打开 Chromium 信息亭。
 
 ```bash
 sudo systemctl status auto-download
@@ -176,3 +178,7 @@ python -m unittest -v test_download_integration.py test_gui.py test_stop.py
 验证：`python -m unittest test_endurance test_retry test_download_integration test_gui test_stop test_settings`；`python verify_gui_browser.py` 包含 1024×600 下连续 5 轮模拟测试及停止检查。
 
 PCB 选择界面验证：`python verify_pcb_picker.py`（需要 Playwright 和 Edge），使用临时目录中的 1001 个文件验证自然排序、完整长文件名、搜索、触屏滑动不误选和翻页。
+
+## 2026-09-27 更新
+
+飞特 Logo、触屏 Wi-Fi、工装 SN / 服务器设置、完整拼版结果上传和断网补传已加入。升级方法见 [UPGRADE_20260927.md](UPGRADE_20260927.md)。

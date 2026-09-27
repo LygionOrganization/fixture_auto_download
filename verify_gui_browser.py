@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory() as temp:
             errors=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
             page.goto(f'http://127.0.0.1:{server.server_address[1]}')
+            page.locator('#dismiss-work-order').click()
             expect(page.locator('#phase-title')).to_have_text('准备就绪')
             expect(page.locator('.pcb')).to_have_count(40)
             expect(page.locator('#layout-label')).to_have_text('5 列 × 8 行 · 40 块 PCB')

@@ -9,6 +9,8 @@ from pathlib import Path
 import subprocess
 import threading
 import time
+from result_uploader import ResultUploader, validate_reporting
+from wifi_tools import WifiManager
 
 
 class FixtureError(Exception):
@@ -141,8 +143,12 @@ class FixtureService:
                           error=None, model=model, panel=panel, cells=[], batch_id=0,
                           alert_id=None, selected_cell=None, simulate=simulate, started_at=None,
                           elapsed=0, completed=0, success=0, failed=0, marked=0,
+                          work_order='', work_order_alert_id=1,
                           usb_setup=None, calibration=None, endurance=None)
+        self.work_order_revision = 1
         self._reset_cells()
+        self.wifi = WifiManager(simulate=simulate)
+        self.uploader = ResultUploader(self.root, lambda: dict(self.config), simulate=simulate)
 
     def _reset_cells(self):
         nx, ny = self.state['panel']['pcb_count_x_y']
@@ -154,9 +160,12 @@ class FixtureService:
         with self.lock:
             state = copy.deepcopy(self.state)
             state['can_stop'] = self.state['initialized']
+            state['fixture_sn'] = self.config.get('fixture_sn', '')
         if state['started_at'] is not None and state['phase'] in ('downloading', 'parking', 'stopping'):
             state['elapsed'] = round(time.monotonic() - state['started_at'], 1)
         state.pop('started_at', None)
+        state['upload'] = self.uploader.snapshot()
+        state['wifi'] = self.wifi.snapshot()
         test = state['endurance']
         if test:
             if test['status'] == 'running':
@@ -271,6 +280,7 @@ class FixtureService:
                 self.state.update(phase='ready', message='PCB 已切换，可以开始下载')
 
     def start_batch(self):
+        self._require_reporting()
         def work():
             self._require_devices()
             with self.lock:
@@ -281,6 +291,7 @@ class FixtureService:
             with self.lock:
                 if self.stop_event.is_set():
                     return
+                self._record_panel()
                 self.state.update(phase='complete', elapsed=round(time.monotonic() - self.state['started_at'], 1),
                                   message='下载完成，已到达人工操作位置')
                 if self.state['failed']:
@@ -288,6 +299,7 @@ class FixtureService:
         self._launch('downloading', '正在准备本批下载…', work, parks_on_completion=True)
 
     def start_endurance(self, cycles):
+        self._require_reporting()
         if type(cycles) is not int or not 1 <= cycles <= 100000:
             raise FixtureError('测试次数必须为 1～100000 的整数')
 
@@ -324,6 +336,7 @@ class FixtureService:
                             test['finished'] += 1
                         if self.stop_event.is_set():
                             break
+                        self._record_panel('endurance')
                 if test['current'] == 0:
                     self.hardware.move_to_human_position()
                 with self.lock:
@@ -340,6 +353,61 @@ class FixtureService:
                     test['elapsed'] = round(time.monotonic() - test['started_at'], 1)
 
         self._launch('downloading', '正在准备批量测试…', work, parks_on_completion=True, failure_alert=False)
+
+    def _require_reporting(self):
+        if not self.simulate and self.state['work_order']:
+            try:
+                validate_reporting(self.config)
+            except ValueError as exc:
+                raise FixtureError('请先在设置中配置结果服务器：' + str(exc)) from exc
+
+    def _record_panel(self, run_kind='production'):
+        # Only terminal results for every PCB count as a complete panel.
+        if self.stop_event.is_set() or any(c['status'] not in ('success', 'failed') for c in self.state['cells']):
+            raise FixtureError('拼版未全部完成，本次不上传')
+        # Called under the service lock: use the administrator's current order at
+        # full-panel completion, never the order captured at batch start.
+        if not self.state['work_order']:
+            return
+        self.uploader.enqueue(self.state['model'], self.state['failed'], len(self.state['cells']),
+                              run_kind, work_order=self.state['work_order'])
+
+    def set_work_order(self, value):
+        if not isinstance(value, str):
+            raise FixtureError('生产工单格式无效')
+        value = value.strip().upper()
+        if value and not re.fullmatch(r'[A-Z0-9][A-Z0-9_-]{0,63}', value):
+            raise FixtureError('工单号限 1～64 位英文字母、数字、横线或下划线')
+        with self.lock:
+            if value and not self.simulate:
+                validate_reporting(self.config)
+            if value == self.state['work_order']:
+                return
+            self.work_order_revision += 1
+            # Deliberately memory-only; every service start requires assignment.
+            self.state.update(work_order=value, work_order_alert_id=None if value else self.work_order_revision)
+
+    def acknowledge_work_order(self, alert_id):
+        with self.lock:
+            if alert_id == self.state['work_order_alert_id']:
+                self.state['work_order_alert_id'] = None
+
+    def save_reporting(self, values):
+        values = validate_reporting(values)
+        with self.lock:
+            if self.state['busy'] or self.state['usb_setup'] or self.state['calibration']:
+                raise FixtureError('请先结束当前操作')
+            latest = json.loads((self.root / 'config.json').read_text(encoding='utf-8'))
+            latest.update(values)
+            write_json(self.root / 'config.json', latest)
+            self.config = latest
+        self.uploader.wake.set()
+
+    def wifi_action(self, body):
+        with self.lock:
+            if self.state['busy'] or self.state['usb_setup'] or self.state['calibration']:
+                raise FixtureError('请先结束当前操作再配置 Wi-Fi')
+            self.wifi.launch(body.get('action'), body.get('ssid', ''), body.get('password', ''), body.get('hidden', False))
 
     def _progress(self, x, y, status):
         with self.lock:
@@ -402,6 +470,8 @@ class FixtureService:
             keys = ('fixture_com_port', 'downloader_com_port', 'reference_point_A_steps',
                     'reference_point_B_steps', 'safe_moving_Z')
             return dict(config={key: copy.deepcopy(self.config[key]) for key in keys},
+                        reporting={key: self.config.get(key, default) for key, default in
+                                   [('fixture_sn', ''), ('server_ip', ''), ('server_port', 6780)]},
                         model=self.state['model'],
                         first_pcb_position_steps=self.state['panel'].get('first_pcb_position_steps'))
 

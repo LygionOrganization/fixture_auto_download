@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory() as temporary:
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(f'http://127.0.0.1:{server.server_address[1]}')
+            page.locator('#dismiss-work-order').click()
             expect(page.locator('#phase-title')).to_have_text('准备就绪')
             expect(page.locator('#model-name')).to_have_text(NAME + '.json')
             assert page.locator('#model-name').evaluate('(el)=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight')

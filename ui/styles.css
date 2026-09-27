@@ -75,3 +75,26 @@ main,#settings-page{height:495.312px}
 .models-toolbar{display:flex;align-items:center;gap:10px;flex-shrink:0;margin-top:12px}
 #models-count{flex:1;font-size:13px;color:var(--muted)}
 .models-toolbar button{height:44px;min-width:110px;font-size:15px}
+
+/* Original 200x200 PNG alpha bounds: (4,42)-(194,136).
+   Display at half scale, cropping transparent margins with 2px of breathing room. */
+.brand-logo-frame{position:relative;display:block;flex-shrink:0;width:99px;height:51px;overflow:hidden;background:transparent}
+.brand-logo{position:absolute;display:block;width:100px;height:100px;max-width:none;left:0;top:-19px;background:transparent;border-radius:0}
+.settings-heading h1{font-size:17px}.settings-heading .secondary{padding:0 10px;font-size:12px}
+#footer-status{max-width:540px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.network-dialog{width:930px;height:548px;max-height:calc(100vh - 24px);padding:22px}
+.network-columns{display:grid;grid-template-columns:1.15fr 1fr;gap:28px}.network-columns>section{min-width:0}
+.network-columns h3{font-size:17px;margin:0 0 8px}.network-title{display:flex;justify-content:space-between;align-items:center}
+.network-field{display:block;font-size:13px;margin:10px 0}.network-field input{display:block;width:100%;height:40px;padding:0 12px;border:1px solid var(--line);background:white;font-size:16px;margin-top:4px}
+#wifi-list{height:92px;overflow-y:auto;touch-action:pan-y;background:#edf1e7;border-radius:8px;margin-top:8px}
+.wifi-network{display:block;text-align:left;width:100%;min-height:44px;padding:8px 12px;background:transparent;font-size:14px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.wifi-network:hover{background:#dfe9d2}.wifi-options{display:flex;gap:20px;font-size:13px;margin:8px 0 12px}.wifi-options input{width:18px;height:18px;vertical-align:middle}
+.network-note,#wifi-status,#upload-status{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0;overflow-wrap:anywhere}
+#upload-status{max-height:55px;overflow:auto}#wifi-status{max-height:42px;overflow:auto}
+.touch-dialog{width:960px;padding:20px;max-height:560px}#touch-input{width:100%;height:50px;padding:10px;font-size:22px;border:1px solid var(--line);margin-bottom:12px}
+.touch-row{display:flex;justify-content:center;gap:5px;margin:6px 0;flex-wrap:wrap}.touch-row button{min-width:42px;height:42px;padding:0 12px;background:#e4ecd9;font-size:17px}.touch-row:last-child button{min-width:100px}
+
+#fixture-identity{font-size:16px;font-weight:700;letter-spacing:0;max-width:245px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.work-order-dialog{width:680px;padding:28px}.work-order-note{font-size:15px;line-height:1.7;color:var(--muted);margin:16px 0}
+#work-order-current{font-weight:600;overflow-wrap:anywhere}#work-order-input{width:100%;height:54px;font-size:22px;border:1px solid var(--line);padding:0 14px;text-transform:uppercase}
+#work-order-alert strong{font-size:34px}#work-order-alert{background:#b74740}

@@ -79,6 +79,7 @@ class ServiceTests(unittest.TestCase):
         config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
         config['last_selected_pcb_model'] = 'test_a'
         config['password'] = '0106'
+        config.update(fixture_sn='TEST-001', server_ip='127.0.0.1', server_port=6780)
         (self.root / 'config.json').write_text(json.dumps(config), encoding='utf-8')
         panel = json.loads((ROOT / 'pcb/pcb_2605.json').read_text(encoding='utf-8'))
         panel['pcb_count_x_y'] = [2, 1]
@@ -240,6 +241,15 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(call('/api/settings')[0],403)
             self.assertEqual(call('/api/settings',headers={'X-Settings-Token':auth['settings_token']})[0],200)
             self.assertEqual(call('/api/settings/usb',{'action':'begin'},headers)[0],403)
+            self.assertEqual(call('/api/settings/wifi',{'action':'scan'},headers)[0],403)
+            self.assertEqual(call('/api/settings/reporting',{},headers)[0],403)
+            self.assertEqual(call('/api/settings/work-order',{'work_order':'GCP26082702'},headers)[0],403)
+            settings_headers=dict(headers, **{'X-Settings-Token':auth['settings_token']})
+            self.assertEqual(call('/api/settings/reporting',{'fixture_sn':'HTTP-001','server_ip':'192.168.1.2','server_port':6780},settings_headers)[0],200)
+            self.assertEqual(self.service.config['fixture_sn'],'HTTP-001')
+            self.assertEqual(call('/api/settings/work-order',{'work_order':'GCP26082702'},settings_headers)[0],200)
+            self.assertEqual(self.service.snapshot()['work_order'],'GCP26082702')
+            self.assertEqual(call('/api/settings/work-order',{'work_order':'bad order'},settings_headers)[0],409)
             self.assertEqual(call('/api/settings/calibration/begin',{'point':'A'},headers)[0],403)
             self.assertIsNone(self.service.snapshot()['usb_setup'])
             self.assertIsNone(self.service.snapshot()['calibration'])

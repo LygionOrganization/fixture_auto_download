@@ -1,0 +1,12 @@
+[
+  {
+    "file": "auto_download-update-1.2.zip",
+    "bytes": 228286,
+    "sha256": "3045f148e89b40216bf0b66e23a764602006c319f7513728f63f657a340621be"
+  },
+  {
+    "file": "fixture_server-1.2.zip",
+    "bytes": 58631,
+    "sha256": "8c40832f7cd2b3a4892bd0e2d8f38080a5e5fa859eb72e195fadd16d0b6f85b2"
+  }
+]

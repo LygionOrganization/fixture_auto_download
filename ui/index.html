@@ -8,7 +8,7 @@
 <body>
 <div class="app">
 <header class="topbar">
-  <div class="brand"><span class="brand-icon">↧</span><div><strong>自动下载工装</strong><small>PCB PROGRAMMING STATION</small></div></div>
+  <div class="brand"><span class="brand-logo-frame"><img class="brand-logo" src="/feetech-logo.png" alt="FEETECH 飞特"></span><div><strong>自动下载工装</strong><small id="fixture-identity">工装 SN：未配置</small></div></div>
   <div class="device-network"><div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label">正在连接</span><span id="simulation" hidden>模拟模式</span></div><div id="device-ip" class="device-ip">设备 IP：正在获取</div></div>
   <div class="nav"><button id="calibrate-btn" class="quiet"><span>⌖</span> 校准</button><button id="settings-btn" class="quiet"><span>⚙</span> 设置</button><button id="shutdown-btn" class="quiet"><svg class="power-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v9M6.3 5.6a8 8 0 1 0 11.4 0"/></svg> 关机</button></div>
 </header>
@@ -36,7 +36,7 @@
   </aside>
 </main>
 <section id="settings-page" hidden>
-  <div class="settings-heading"><div><div class="eyebrow">SETTINGS / 工装设置</div><h1>设备连接与坐标校准</h1></div><button id="test-open" class="secondary">批量测试</button><button id="settings-init" class="secondary">归零初始化</button><button id="back-btn" class="secondary">← 返回主界面</button></div>
+  <div class="settings-heading"><div><div class="eyebrow">SETTINGS / 工装设置</div><h1>工装设置</h1></div><button id="work-order-open" class="secondary">生产工单</button><button id="network-open" class="secondary">Wi-Fi / 服务器</button><button id="test-open" class="secondary">批量测试</button><button id="settings-init" class="secondary">归零初始化</button><button id="back-btn" class="secondary">← 返回主界面</button></div>
   <div class="settings-layout">
     <section class="settings-card usb-card"><div class="eyebrow">01 / USB CONNECTION</div><h2>USB 串口设备</h2>
       <dl class="port-values"><dt>工装串口</dt><dd id="fixture-port">—</dd><dt>下载器串口</dt><dd id="downloader-port">—</dd></dl>
@@ -75,5 +75,30 @@
   <div class="test-totals"><span>累计成功 <b id="test-success">0</b></span><span>累计失败 <b id="test-failed">0</b></span><span>失败率 <b id="test-rate">—</b></span></div>
   <p id="test-detail"></p><p class="test-note">按每块 PCB 重试后的最终结果统计；失败率 = 失败数 ÷ 已完成数。结果保留至下次测试或服务重启。</p>
 </dialog>
+<dialog id="work-order-alert" class="failure-dialog" aria-label="未指定工单提示"><button id="dismiss-work-order"><span class="failure-symbol">!</span><span class="eyebrow">需要管理员指定生产工单</span><strong>未指定工单，请联系管理员</strong><p>可继续下载；未指定工单的下载结果不会上传</p><span class="dismiss-label">轻触此提示任意位置，关闭提示并继续 →</span></button></dialog>
+<dialog id="work-order-dialog" class="work-order-dialog"><div class="dialog-header"><h2>生产工单</h2><button class="close" data-close="work-order-dialog" aria-label="关闭">×</button></div>
+<p id="work-order-current"></p><p class="work-order-note">请在管理员电脑上用键盘输入工单号。每次工装开机或服务重启后需重新指定。</p>
+<form id="work-order-form"><label class="network-field" for="work-order-input">新工单号</label><input id="work-order-input" maxlength="64" autocomplete="off" placeholder="例如 GCP26082702、SCE26091801"><div class="dialog-actions"><button id="work-order-clear" type="button" class="secondary">清除当前工单</button><button id="work-order-save" type="submit" class="primary">指定工单</button></div></form>
+<p class="work-order-note">运行中也可更改。以整板完成时的当前工单记录结果；断网补传保持该工单，不改归属。</p></dialog>
+<dialog id="network-dialog" class="network-dialog">
+  <div class="dialog-header"><div><div class="eyebrow">NETWORK / 网络与数据</div><h2>Wi-Fi 与结果服务器</h2></div><button class="close" data-close="network-dialog" aria-label="关闭">×</button></div>
+  <div class="network-columns">
+    <section><div class="network-title"><h3>无线网络</h3><button id="wifi-scan" class="secondary">扫描 Wi-Fi</button></div>
+      <div id="wifi-list" aria-label="附近无线网络"></div>
+      <label class="network-field">Wi-Fi 名称<input id="wifi-ssid" maxlength="32" autocomplete="off" data-touch placeholder="选择热点或输入隐藏热点名称"></label>
+      <label class="network-field">密码<input id="wifi-password" type="password" autocomplete="new-password" data-touch placeholder="开放网络可留空"></label>
+      <div class="wifi-options"><label><input id="wifi-hidden" type="checkbox"> 隐藏热点</label><label><input id="wifi-show" type="checkbox"> 显示密码</label></div>
+      <button id="wifi-connect" class="primary">连接并保存 Wi-Fi</button><p id="wifi-status" role="status"></p>
+    </section>
+    <section><h3>结果上传配置</h3><p class="network-note">本机 SN 必须唯一；服务器默认端口 6780。</p>
+      <label class="network-field">下载工装 SN<input id="report-sn" maxlength="128" data-touch autocomplete="off"></label>
+      <label class="network-field">服务器 IP<input id="report-ip" data-touch autocomplete="off" placeholder="例如 192.168.1.100"></label>
+      <label class="network-field">端口号<input id="report-port" type="text" inputmode="numeric" data-touch value="6780"></label>
+      <button id="report-save" class="primary">保存服务器配置</button><p id="upload-status" role="status"></p>
+      <p class="network-note">完整拼版自动上传；中途退出不上传。断网结果保存在本机，联网后自动补传。</p>
+    </section>
+  </div>
+</dialog>
+<dialog id="touch-dialog" class="touch-dialog"><div class="dialog-header"><h2 id="touch-title">触屏输入</h2><button id="touch-done" class="secondary">完成</button></div><input id="touch-input" autocomplete="off" aria-label="触屏输入内容"><div id="touch-keys"></div></dialog>
 <div id="toast" role="alert" hidden></div>
 </body></html>

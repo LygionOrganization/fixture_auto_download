@@ -43,5 +43,8 @@
     0
   ],
   "last_selected_pcb_model": "pcb_2607",
-  "password": "0106"
+  "password": "0106",
+  "fixture_sn": "",
+  "server_ip": "",
+  "server_port": 6780
 }
