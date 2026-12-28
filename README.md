@@ -187,11 +187,11 @@ PCB 选择界面验证：`python verify_pcb_picker.py`（需要 Playwright 和 E
 
 ## 2026-12-28 更新
 
-[fixture_service.py](D:/github/auto_download/fixture_service.py)
-[ui_server.py](D:/github/auto_download/ui_server.py)
-[ui/app.js](D:/github/auto_download/ui/app.js)
-[ui/index.html](D:/github/auto_download/ui/index.html)
-[ui/styles.css](D:/github/auto_download/ui/styles.css)
+- fixture_service.py
+- ui_server.py
+- ui/app.js
+- ui/index.html
+- ui/styles.css
 
 ## 2026-09-27 更新
 
