@@ -185,6 +185,14 @@ python -m unittest -v test_download_integration.py test_gui.py test_stop.py
 
 PCB 选择界面验证：`python verify_pcb_picker.py`（需要 Playwright 和 Edge），使用临时目录中的 1001 个文件验证自然排序、完整长文件名、搜索、触屏滑动不误选和翻页。
 
+## 2026-12-28 更新
+
+[fixture_service.py](D:/github/auto_download/fixture_service.py)
+[ui_server.py](D:/github/auto_download/ui_server.py)
+[ui/app.js](D:/github/auto_download/ui/app.js)
+[ui/index.html](D:/github/auto_download/ui/index.html)
+[ui/styles.css](D:/github/auto_download/ui/styles.css)
+
 ## 2026-09-27 更新
 
 飞特 Logo、触屏 Wi-Fi、工装 SN / 服务器设置、完整拼版结果上传和断网补传已加入。升级方法见 [UPGRADE_20260927.md](UPGRADE_20260927.md)。
