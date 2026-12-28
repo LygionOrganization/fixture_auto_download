@@ -17,7 +17,14 @@
     <div class="section-heading"><div><div class="eyebrow">WORKSPACE / 工作区</div><h1>PCB 下载面板</h1></div><button id="model-btn" class="model-button"><span><small>当前 PCB 型号</small><strong id="model-name">—</strong></span><span class="chevron">⌄</span></button></div>
     <div class="panel-card">
       <div class="panel-heading"><div><strong>拼版分布</strong><span id="layout-label">—</span></div><span id="mirror-label" class="tag">镜像 —</span></div>
-      <div id="grid-viewport"><div id="pcb-grid" class="pcb-grid" aria-label="PCB 分布图"></div></div>
+      <div id="grid-viewport">
+        <div id="model-recovery" hidden>
+          <h2>请重新选择 PCB 型号</h2>
+          <p id="model-issue"></p>
+          <button id="choose-model" class="primary">选择 PCB 文件</button>
+        </div>
+        <div id="pcb-grid" class="pcb-grid" aria-label="PCB 分布图"></div>
+      </div>
       <div class="legend"><span><i class="pending"></i>待下载</span><span><i class="running"></i>下载中</span><span><i class="success"></i>成功</span><span><i class="failed"></i>失败</span><span><i class="marked"></i>已定位</span></div>
     </div>
     <div class="hint"><span class="hint-icon">＋</span><span id="hint-text">下载完成后，点击红色 PCB，十字光标将定位到对应位置。</span></div>

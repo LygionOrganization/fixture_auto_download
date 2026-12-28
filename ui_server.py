@@ -165,7 +165,8 @@ def main():
     service = FixtureService(ROOT, simulate=args.simulate)
     server = make_server(service, args.host, args.port)
     service.uploader.start()
-    service.initialize()
+    if service.state['panel'] is not None:
+        service.initialize()
     url = f'http://127.0.0.1:{args.port}'
     print(f"自动下载工装 GUI: {url}，{'模拟模式' if args.simulate else '真实硬件模式'}", flush=True)
     if not args.no_browser:

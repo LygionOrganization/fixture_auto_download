@@ -61,6 +61,9 @@ main,#settings-page{height:495.312px}
 .model-button .chevron{flex-shrink:0}
 .panel-card{height:367.5px}
 #grid-viewport{height:289.375px}
+#model-recovery{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:0 24px;text-align:center}
+#model-issue{margin:0;max-width:100%;max-height:100px;overflow:auto;overflow-wrap:anywhere;color:#a04d3c;line-height:1.5}
+#choose-model{width:210px;height:48px;font-size:16px}
 .models-dialog{width:900px;height:536px;max-height:calc(100vh - 32px);padding:22px;overflow:hidden}
 .models-dialog[open]{display:flex;flex-direction:column}
 .models-dialog .dialog-header{flex-shrink:0;margin-bottom:12px}
@@ -74,6 +77,7 @@ main,#settings-page{height:495.312px}
 .model-option b{flex-shrink:0}
 .models-toolbar{display:flex;align-items:center;gap:10px;flex-shrink:0;margin-top:12px}
 #models-count{flex:1;font-size:13px;color:var(--muted)}
+#models-count.error{color:#a04d3c}
 .models-toolbar button{height:44px;min-width:110px;font-size:15px}
 
 /* Original 200x200 PNG alpha bounds: (4,42)-(194,136).

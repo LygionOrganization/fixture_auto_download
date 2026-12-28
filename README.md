@@ -4,6 +4,12 @@
 
 采用与动态扭矩工装相同的 Python 标准库 HTTP 服务 + 原生 HTML/CSS/JavaScript + Chromium 信息亭路线。页面固定 1024×600，无 Node.js、前端打包或第三方 Web 框架。
 
+## 首次安装和升级
+
+真实硬件模式需要本地目录 `lygion_devs_py/lydevs_sdk/`。主仓库不再跟踪这 8 个 SDK 源文件。已有设备用 Git 更新前请先在项目外备份该目录，更新后检查文件是否齐全。新安装或文件缺失时，从 [lygion_devs_py](https://github.com/LygionOrganization/lygion_devs_py/tree/8f5d8014dc36362df8c565aed29e5cd4088836e4/lydevs_sdk) 取出 `lydevs_sdk` 目录，放到项目的 `lygion_devs_py/` 下。模拟模式不需要 SDK。
+
+如果上次使用的 PCB 文件已改名、丢失或格式有误，主界面会提示重新选择，工装不会自动归零。选择正确文件后，核对型号、拼版和镜像号，确认运动范围安全，再点「校准」并确认归零。程序会记住新文件名。镜像号支持 0～9999，0 显示并发送为 `0000`。
+
 ## Windows 开发与运行
 
 ```powershell

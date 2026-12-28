@@ -271,8 +271,8 @@ def download_tool_move_to_pcb(x_index, y_index):
 def download_settings():
     """校验下载参数，返回镜像号、超时、查询间隔和触点稳定时间。"""
     index = str(PCB_Panelization["download_index"])
-    if not index.isascii() or not index.isdigit() or not 1 <= int(index) <= 9999:
-        raise ValueError("download_index 必须是 1~9999 的十进制镜像号")
+    if not index.isascii() or not index.isdigit() or not 0 <= int(index) <= 9999:
+        raise ValueError("download_index 必须是 0~9999 的十进制镜像号")
     timeout = float(config.get("downloader_timeout", 60))
     poll = float(config.get("downloader_poll_interval", 0.2))
     settle = float(config.get("contact_settle_seconds", 0.2))

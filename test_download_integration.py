@@ -54,8 +54,15 @@ class DownloadTests(unittest.TestCase):
             self.assertIs(self.ns['download_start'](), False)
         self.ns['XW16ProController'].assert_not_called()
 
+    def test_zero_mirror_is_sent_as_four_digits(self):
+        self.controller.start_burn_and_wait.return_value = {'success': True, 'mirror': '0000', 'status': '0'}
+        for index in (0, '0', '0000'):
+            self.ns['PCB_Panelization']['download_index'] = index
+            self.assertTrue(self.ns['download_start']())
+            self.assertEqual(self.controller.start_burn_and_wait.call_args.args, ('0000',))
+
     def test_invalid_mirror(self):
-        for index in [0, 10000, 1.5, 'bad']:
+        for index in [-1, 10000, 1.5, 'bad', '', None]:
             self.ns['PCB_Panelization']['download_index'] = index
             self.assertIs(self.ns['download_start'](), False)
         self.ns['XW16ProController'].assert_not_called()
@@ -115,6 +122,7 @@ class FakeSerial:
         self.fragment = False
         self.drop_q = False
         self.burn_status = '0'
+        self.mirror = '0052'
 
     @property
     def in_waiting(self):
@@ -134,7 +142,7 @@ class FakeSerial:
         if cmd == 'Q':
             if self.drop_q:
                 return
-            response = b'`Q88888888|00000001|0052|12345678|\n'
+            response = f'`Q88888888|00000001|{self.mirror}|12345678|\n'.encode()
         elif cmd == 'F':
             self.status = '2'
             return
@@ -142,7 +150,7 @@ class FakeSerial:
             self.status = self.burn_status
             return
         else:
-            response = f'`C88888888|00000001|0052|12345678|00000099|{self.status}|\n'.encode()
+            response = f'`C88888888|00000001|{self.mirror}|12345678|00000099|{self.status}|\n'.encode()
         if self.fragment:
             self.chunks = [(self.clock.now + 0.02, response[:15]),
                            (self.clock.now + 0.09, response[15:])]
@@ -166,6 +174,16 @@ class ControllerTests(unittest.TestCase):
         result = self.controller.start_burn_and_wait('0052')
         self.assertTrue(result['success'])
         self.assertLess(self.clock.now, 0.35)
+
+    def test_zero_mirror_requires_confirmed_result(self):
+        self.serial.mirror = '0000'
+        result = self.controller.start_burn_and_wait('0000')
+        self.assertTrue(result['success'])
+        self.assertEqual(result['mirror'], '0000')
+        self.assertIn(b'`Q88888888|00000001|0000|\n', self.serial.writes)
+        self.assertIn(b'`P88888888|00000001|0000||\n', self.serial.writes)
+        self.serial.mirror = '0052'
+        self.assertEqual(self.controller.start_burn_and_wait('0000', timeout=1)['error'], 'timeout')
 
     def test_preparation_consumed_and_mirror_cached(self):
         self.assertIsNone(self.controller.prepare_burn('0052'))

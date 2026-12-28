@@ -2,3 +2,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 lygion_devs_py
+/lydevs_sdk/
+/venv/
+/.venv/

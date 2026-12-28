@@ -23,16 +23,25 @@ def read_panel(root, model):
     path = root / 'pcb' / (model + '.json')
     if path.resolve().parent != (root / 'pcb').resolve():
         raise FixtureError('PCB 文件路径无效')
-    with path.open(encoding='utf-8') as stream:
-        panel = json.load(stream)
+    try:
+        with path.open(encoding='utf-8') as stream:
+            panel = json.load(stream)
+    except FileNotFoundError as exc:
+        raise FixtureError('文件不存在，可能已改名或删除') from exc
+    except (ValueError, RecursionError) as exc:
+        raise FixtureError('文件不是有效的 UTF-8 JSON') from exc
+    except OSError as exc:
+        raise FixtureError('无法读取文件，请检查权限和存储设备') from exc
+    if not isinstance(panel, dict):
+        raise FixtureError('PCB JSON 顶层必须是对象')
     counts = panel.get('pcb_count_x_y')
     if not isinstance(counts, list) or len(counts) != 2 or any(type(n) is not int or n < 1 for n in counts):
         raise FixtureError('pcb_count_x_y 必须是两个正整数')
     if counts[0] * counts[1] > 10000:
         raise FixtureError('拼版数量过大，请检查 PCB 参数')
     index = str(panel.get('download_index', ''))
-    if not index.isascii() or not index.isdigit() or not 1 <= int(index) <= 9999:
-        raise FixtureError('download_index 必须为 1~9999')
+    if not index.isascii() or not index.isdigit() or not 0 <= int(index) <= 9999:
+        raise FixtureError('download_index 必须为 0~9999')
     for field in ('first_pcb_position_mm', 'pcb_spacing_mm', 'cursor_offset_mm'):
         values = panel.get(field)
         if not isinstance(values, list) or len(values) != 2 or any(type(n) not in (int, float) or not math.isfinite(n) for n in values):
@@ -137,16 +146,26 @@ class FixtureService:
         self.thread = None
         with (self.root / 'config.json').open(encoding='utf-8') as stream:
             self.config = json.load(stream)
-        model = self.config['last_selected_pcb_model']
-        panel = read_panel(self.root, model)
-        self.state = dict(phase='starting', busy=False, initialized=False, message='正在启动工装…',
+        model = self.config.get('last_selected_pcb_model')
+        model_issue = None
+        try:
+            panel = read_panel(self.root, model)
+        except (FixtureError, OSError, ValueError, OverflowError) as exc:
+            # Never guess a replacement. The panel controls motion and firmware selection.
+            model_issue = f'{model}.json：{exc}' if isinstance(model, str) and model else '尚未指定 PCB 型号'
+            print(f'启动时未加载 PCB：{model_issue}', flush=True)
+            model = panel = None
+        self.state = dict(phase='select_model' if model_issue else 'starting', busy=False, initialized=False,
+                          message='请选择正确的 PCB 型号，再确认归零校准' if model_issue else '正在启动工装…',
+                          model_issue=model_issue,
                           error=None, model=model, panel=panel, cells=[], batch_id=0,
                           alert_id=None, selected_cell=None, simulate=simulate, started_at=None,
                           elapsed=0, completed=0, success=0, failed=0, marked=0,
                           work_order='', work_order_alert_id=1,
                           usb_setup=None, calibration=None, endurance=None)
         self.work_order_revision = 1
-        self._reset_cells()
+        if panel is not None:
+            self._reset_cells()
         self.wifi = WifiManager(simulate=simulate)
         self.uploader = ResultUploader(self.root, lambda: dict(self.config), simulate=simulate)
 
@@ -240,7 +259,13 @@ class FixtureService:
             self._launch('stopping', '正在抬升 Z 并返回人工操作位置…', self.hardware.move_to_human_position, allow_settings=True)
 
     def initialize(self):
+        if self.state['panel'] is None:
+            raise FixtureError('请先选择有效的 PCB 型号')
+
         def work():
+            # A sync or rename can occur while the operator is checking the panel.
+            if read_panel(self.root, self.state['model']) != self.state['panel']:
+                raise FixtureError('PCB 文件已变化，请重新选择型号后再校准')
             self._require_devices()
             if self.hardware is None:
                 self.hardware = self.factory()
@@ -274,10 +299,12 @@ class FixtureService:
                     self.hardware.load_pcb_panelization(old_model)
                 raise
             self.config = latest
-            self.state.update(model=model, panel=panel)
+            self.state.update(model=model, panel=panel, model_issue=None)
             self._reset_cells()
             if self.state['initialized']:
                 self.state.update(phase='ready', message='PCB 已切换，可以开始下载')
+            elif old_model is None:
+                self.state.update(phase='setup', error=None, message='型号已保存，请点击顶部“校准”并确认归零')
 
     def start_batch(self):
         self._require_reporting()
@@ -473,7 +500,7 @@ class FixtureService:
                         reporting={key: self.config.get(key, default) for key, default in
                                    [('fixture_sn', ''), ('server_ip', ''), ('server_port', 6780)]},
                         model=self.state['model'],
-                        first_pcb_position_steps=self.state['panel'].get('first_pcb_position_steps'))
+                        first_pcb_position_steps=(self.state['panel'] or {}).get('first_pcb_position_steps'))
 
     def usb_setup(self, action):
         with self.lock:

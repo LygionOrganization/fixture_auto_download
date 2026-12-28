@@ -108,6 +108,74 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.hw.calls, ['fixture_init', ('load', 'test_a'), 'downloader_init', 'home', ('light', 1)])
         self.assertTrue(self.service.snapshot()['initialized'])
 
+    def test_renamed_panel_waits_for_selection_and_confirmed_homing(self):
+        (self.root / 'pcb/test_a.json').rename(self.root / 'pcb/renamed.json')
+        config = self.root / 'config.json'
+        original = config.read_bytes()
+        self.service = FixtureService(self.root, factory=lambda: self.hw, port_scanner=self.service.port_scanner)
+        state = self.service.snapshot()
+        self.assertEqual(state['phase'], 'select_model')
+        self.assertIn('test_a.json', state['model_issue'])
+        self.assertIsNone(state['model'])
+        self.assertIsNone(state['panel'])
+        self.assertEqual(state['cells'], [])
+        self.assertIsNone(self.service.settings_snapshot()['first_pcb_position_steps'])
+        for action in (self.service.initialize, self.service.start_batch, lambda: self.service.start_endurance(1),
+                       lambda: self.service.calibration_begin('PCB'), lambda: self.service.select_model('test_a')):
+            with self.assertRaises(FixtureError):
+                action()
+        self.assertEqual(config.read_bytes(), original)
+        self.service.select_model('renamed')
+        self.assertIsNone(self.service.snapshot()['model_issue'])
+        self.assertFalse(self.service.snapshot()['initialized'])
+        with self.assertRaises(FixtureError):
+            self.service.start_batch()
+        self.assertEqual(self.hw.calls, [])
+        self.initialize()
+        self.assertEqual(self.hw.calls.count('home'), 1)
+        self.assertIn(('load', 'renamed'), self.hw.calls)
+        restarted = FixtureService(self.root, simulate=True)
+        self.assertEqual(restarted.snapshot()['model'], 'renamed')
+        self.assertEqual(restarted.snapshot()['phase'], 'starting')
+
+    def test_invalid_panel_does_not_block_startup_or_replace_selection(self):
+        for content in (b'{', b'[]', b'{}', b'\xff', b'{"pcb_count_x_y":[0,1]}'):
+            with self.subTest(content=content):
+                (self.root / 'pcb/test_a.json').write_bytes(content)
+                service = FixtureService(self.root, simulate=True)
+                self.assertEqual(service.snapshot()['phase'], 'select_model')
+                with self.assertRaises(FixtureError):
+                    service.select_model('test_a')
+                self.assertIsNone(service.snapshot()['panel'])
+                self.assertEqual(service.config['last_selected_pcb_model'], 'test_a')
+
+    def test_empty_library_can_recover_without_restart(self):
+        for path in (self.root / 'pcb').glob('*.json'):
+            path.unlink()
+        service = FixtureService(self.root, simulate=True)
+        self.assertEqual(service.models(), [])
+        self.assertFalse(service.snapshot()['initialized'])
+        (self.root / 'pcb/new.json').write_bytes((ROOT / 'pcb/pcb_2605.json').read_bytes())
+        self.assertEqual(service.models(), ['new'])
+        service.select_model('new')
+        self.assertEqual(service.snapshot()['phase'], 'setup')
+        self.assertTrue(service.snapshot()['cells'])
+
+    def test_changed_panel_blocks_homing_until_reselected_and_accepts_zero(self):
+        path = self.root / 'pcb/test_a.json'
+        panel = json.loads(path.read_text(encoding='utf-8'))
+        panel['download_index'] = 0
+        path.write_text(json.dumps(panel), encoding='utf-8')
+        self.initialize()
+        self.assertEqual(self.hw.calls, [])
+        self.assertFalse(self.service.snapshot()['initialized'])
+        self.assertIn('重新选择', self.service.snapshot()['error'])
+        self.service.select_model('test_a')
+        self.assertEqual(self.service.snapshot()['panel']['download_index'], 0)
+        self.initialize()
+        self.assertTrue(self.service.snapshot()['initialized'])
+        self.assertEqual(self.hw.calls.count('home'), 1)
+
     def test_busy_blocks_actions(self):
         gate = threading.Event()
         self.hw.initialization_gate = gate

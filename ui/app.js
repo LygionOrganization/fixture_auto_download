@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 let state, token = '', models = [], online = false, pending = false, gridKey = '', displayedAlert = null;
 let toastTimer, settingsToken = '', stopPending = false;
 let settingsData = null, jogStep = 10;
-const phases = {starting:'正在初始化',ready:'准备就绪',downloading:'正在下载',parking:'返回操作位',complete:'本批已完成',marking:'正在定位',error:'工装异常',shutdown:'正在关机',stopping:'正在停止',stopped:'已停止',setup:'等待初始化',calibrating:'手动校准'};
+const phases = {select_model:'等待选择型号',starting:'正在初始化',ready:'准备就绪',downloading:'正在下载',parking:'返回操作位',complete:'本批已完成',marking:'正在定位',error:'工装异常',shutdown:'正在关机',stopping:'正在停止',stopped:'已停止',setup:'等待初始化',calibrating:'手动校准'};
 const icons = {pending:'▣',running:'↓',success:'✓',failed:'×',marked:'＋'};
 const labels = {pending:'待下载',running:'下载中',success:'成功',failed:'失败，点击定位',marked:'已定位，可再次定位'};
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
@@ -17,7 +17,13 @@ async function action(path, data={}){
   if(pending) return null;
   pending=true;render();
   try{const result=await request(path,data);if(result.state) state=result.state;return result;}
-  catch(error){toast(error.message);return null;}
+  catch(error){
+    if(path==='/api/select'&&$('models-dialog').open){
+      $('models-count').textContent=error.message;
+      $('models-count').classList.add('error');
+    }else toast(error.message);
+    return null;
+  }
   finally{pending=false;render();}
 }
 function elapsed(seconds){seconds=Math.floor(seconds);return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;}
@@ -29,34 +35,40 @@ function render(){
   $('simulation').hidden=!state.simulate;
   $('fixture-identity').textContent='工装 SN：'+(state.fixture_sn||'未配置');
   $('fixture-identity').title=state.fixture_sn||'未配置';
-  $('model-name').textContent=state.model+'.json';
-  $('model-name').title=state.model+'.json';
-  const [nx,ny]=state.panel.pcb_count_x_y;
-  $('layout-label').textContent=`${ny} 列 × ${nx} 行 · ${nx*ny} 块 PCB`;
-  $('mirror-label').textContent='镜像 '+String(state.panel.download_index).padStart(4,'0');
+  const panel=state.panel;
+  $('model-name').textContent=panel?state.model+'.json':'请选择 PCB 型号';
+  $('model-name').title=$('model-name').textContent;
+  const [nx,ny]=panel?.pcb_count_x_y||[0,0];
+  $('layout-label').textContent=panel?`${ny} 列 × ${nx} 行 · ${nx*ny} 块 PCB`:'未加载';
+  $('mirror-label').textContent=panel?'镜像 '+String(panel.download_index).padStart(4,'0'):'镜像 —';
+  $('model-recovery').hidden=!!panel;
+  $('model-issue').textContent=state.model_issue||'';
+  $('pcb-grid').hidden=!panel;
+  $('choose-model').disabled=blocked;
   $('model-btn').disabled=blocked;
   $('settings-btn').disabled=!online||pending||state.phase==='shutdown';
-  $('calibrate-btn').disabled=blocked;
-  $('confirm-calibrate').disabled=blocked;
+  $('calibrate-btn').disabled=blocked||!panel;
+  $('confirm-calibrate').disabled=blocked||!panel;
   $('shutdown-btn').disabled=blocked;
   $('start-btn').disabled=blocked||!state.initialized;
   $('stop-btn').disabled=!online||stopPending||['stopping','shutdown'].includes(state.phase)||(!state.can_stop&&!state.busy);
   $('stop-label').textContent=state.phase==='stopping'?'停止中':'停止';
   $('confirm-shutdown').disabled=blocked;
-  $('retry-btn').hidden=state.phase!=='error';
+  $('retry-btn').hidden=state.phase!=='error'||!panel;
   $('retry-btn').disabled=blocked;
   $('start-label').textContent=state.busy?'请等待…':['complete','stopped'].includes(state.phase)?'开始新批':'开始下载';
   $('phase-title').textContent=phases[state.phase]||state.phase;
   $('batch-number').textContent=state.batch_id?`批次 ${String(state.batch_id).padStart(3,'0')}`:'待开始';
   $('completed-count').textContent=state.completed;$('total-count').textContent=nx*ny;
-  const percent=Math.round(state.completed/(nx*ny)*100);
+  const percent=panel?Math.round(state.completed/(nx*ny)*100):0;
   $('progress-fill').style.width=percent+'%';$('progress-percent').textContent=percent+'%';
   $('elapsed').textContent=elapsed(state.elapsed);
   $('success-count').textContent=state.success;$('failed-count').textContent=state.failed;
   $('marked-count').textContent=`${state.marked} / ${state.failed}`;
   $('status-message').textContent=online?(state.error||state.message):'连接断开，正在自动重连。请勿重复操作。';
   $('status-message').classList.toggle('error',!!state.error||!online);
-  $('hint-text').textContent=state.selected_cell?`十字光标位于 [${state.selected_cell.join(', ')}]，请贴上标签；橙色代表已定位。`:'下载完成后，点击红色 PCB，十字光标将定位到对应位置。';
+  $('hint-text').textContent=!panel?'文件已改名时，请选择新文件名。缺少文件时，请先将 JSON 放入 pcb 目录。':
+    state.selected_cell?`十字光标位于 [${state.selected_cell.join(', ')}]，请贴上标签；橙色代表已定位。`:'下载完成后，点击红色 PCB，十字光标将定位到对应位置。';
   const key=`${state.model}/${nx}/${ny}`;
   if(gridKey!==key){
     gridKey=key;const grid=$('pcb-grid');grid.replaceChildren();grid.style.setProperty('--cols',ny);grid.style.setProperty('--rows',nx);
@@ -89,6 +101,7 @@ function render(){
 function renderModels(){
   const text=$('model-search').value.toLowerCase();const list=$('models-list');list.replaceChildren();
   const filtered=models.filter(name=>(name+'.json').toLowerCase().includes(text));
+  $('models-count').classList.remove('error');
   $('models-count').textContent=`显示 ${filtered.length} / ${models.length} 个文件 · 上下滑动浏览`;
   const fragment=document.createDocumentFragment();
   for(const model of filtered){
@@ -98,12 +111,13 @@ function renderModels(){
     button.addEventListener('click',async()=>{const result=await action('/api/select',{model});if(result)$('models-dialog').close();});fragment.append(button);
   }
   list.append(fragment);list.scrollTop=0;
-  if(!list.children.length){const empty=document.createElement('p');empty.className='dialog-note';empty.textContent='未找到匹配的 PCB 文件';list.append(empty);}
+  if(!list.children.length){const empty=document.createElement('p');empty.className='dialog-note';empty.textContent=models.length?'未找到匹配的 PCB 文件':'pcb 目录中没有 JSON 文件，请添加文件后重新打开列表。';list.append(empty);}
 }
 for(const [id,direction] of [['models-up',-1],['models-down',1]]){
   $(id).addEventListener('click',()=>{const list=$('models-list');list.scrollBy({top:direction*list.clientHeight*.85,behavior:'smooth'});});
 }
 $('model-btn').addEventListener('click',async()=>{try{models=(await request('/api/models')).models;$('model-search').value='';renderModels();$('models-dialog').showModal();}catch(error){toast(error.message);}});
+$('choose-model').addEventListener('click',()=>$('model-btn').click());
 $('model-search').addEventListener('input',renderModels);
 $('clear-search').addEventListener('click',()=>{$('model-search').value='';renderModels();});
 $('start-btn').addEventListener('click',()=>action('/api/start'));
@@ -142,7 +156,7 @@ $('unlock-btn').addEventListener('click',unlock);$('password-input').addEventLis
 function renderSettings(){
   const busy=!online||pending||state.busy, setup=state.usb_setup, calibration=state.calibration;
   $('back-btn').disabled=!online||pending||!!setup||!!calibration;
-  $('settings-init').disabled=busy||!!setup||!!calibration;
+  $('settings-init').disabled=busy||!!setup||!!calibration||!state.panel;
   $('usb-begin').disabled=busy||!!calibration;
   $('usb-idle').hidden=!!setup;$('usb-wizard').hidden=!setup;
   $('points-list').hidden=!!calibration;$('point-editor').hidden=!calibration;
@@ -159,7 +173,8 @@ function renderSettings(){
     $('point-b-value').textContent=c.reference_point_B_steps.join(' / ')+' step';
     $('point-pcb-value').textContent=settingsData.first_pcb_position_steps?.join(' / ')+' step';
     if(!settingsData.first_pcb_position_steps)$('point-pcb-value').textContent='尚未保存 step 坐标，将根据毫米坐标定位';
-    $('settings-model').textContent=settingsData.model;
+    $('settings-model').textContent=settingsData.model||'未选择';
+    if(!settingsData.model)$('point-pcb-value').textContent='请先在主界面选择型号';
   }
   if(setup){
     const steps={unplug:['1 / 3','请断开两个设备','现在不要连接工装和下载器。确认已断开后，点击下一步记录当前串口。'],fixture:['2 / 3','请连接工装','保持其它设备不变，只插入工装 USB，等待系统识别后点击下一步。'],downloader:['3 / 3','请连接下载器','保持工装连接，再插入下载器 USB，等待系统识别后点击下一步保存。']};
@@ -222,7 +237,7 @@ function renderEndurance(){
   $('test-start').disabled=!online||pending||state.busy||!state.initialized||!!state.calibration||!!state.usb_setup;
   $('test-cycles').disabled=state.busy;
   $('test-stop').disabled=!online||stopPending||!active||state.phase==='stopping';
-  $('test-model').textContent=`当前型号：${state.model}`+(t?`　测试型号：${t.model}`:'');
+  $('test-model').textContent=`当前型号：${state.model||'未选择'}`+(t?`　测试型号：${t.model}`:'');
   $('test-progress').textContent=t?`${{running:'测试中',complete:'测试完成',stopped:'测试已停止',error:'测试异常中止'}[t.status]} · 第 ${t.current} / ${t.cycles} 轮 · 已完成整板 ${t.finished} 轮 · PCB ${t.completed} / ${t.total}`:'尚未开始';
   $('test-bar').max=t?.total||1;$('test-bar').value=t?.completed||0;
   $('test-success').textContent=t?.success||0;$('test-failed').textContent=t?.failed||0;
@@ -307,7 +322,7 @@ function renderWorkOrder(){
   for(const id of ['work-order-open','work-order-save','work-order-clear'])$(id).disabled=disabled;
   $('work-order-current').textContent=`工装 ${state.fixture_sn||'未配置 SN'} · 当前工单：${state.work_order||'未指定'}`;
   const alert=$('work-order-alert');
-  if(state.work_order||state.work_order_alert_id==null){if(alert.open)alert.close();}
+  if(!state.panel||state.work_order||state.work_order_alert_id==null){if(alert.open)alert.close();}
   else if(!$('main-page').hidden&&!document.querySelector('dialog[open]'))alert.showModal();
 }
 $('work-order-open').addEventListener('click',()=>{
